@@ -1,49 +1,52 @@
-import { PREP_TIME } from './js/menu.js';
+import iziToast from 'izitoast';
+import 'izitoast/dist/css/iziToast.min.css';
+
+import { getImagesByQuery } from './js/pixabay-api.js';
+import {
+  createGallery,
+  clearGallery,
+  showLoader,
+  hideLoader,
+} from './js/render-functions.js';
 
 const form = document.querySelector('.form');
-const orderLog = document.querySelector('.order-log');
-
-function makeOrder(delay, shouldResolve) {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      if (shouldResolve) {
-        resolve(delay);
-      } else {
-        reject(delay);
-      }
-    }, delay);
-  });
-}
-
-function addOrderRow(drink) {
-  const row = document.createElement('li');
-  row.className = 'row-pending';
-  row.textContent = `⏳ ${drink} · у роботі…`;
-  orderLog.append(row);
-  return row;
-}
 
 form.addEventListener('submit', event => {
   event.preventDefault();
 
-  const formData = new FormData(form);
-  const drink = formData.get('drink');
-  const state = formData.get('state');
+  const query = event.currentTarget.elements['search-text'].value.trim();
 
-  const delay = PREP_TIME[drink];
-  const shouldResolve = state === 'fulfilled';
-  const row = addOrderRow(drink);
+  if (!query) {
+    iziToast.warning({
+      message: 'Please enter a search query!',
+      position: 'topRight',
+    });
+    return;
+  }
 
-  makeOrder(delay, shouldResolve)
-    .then(delay => {
-      row.className = 'row-ok';
-      row.textContent = `✅ ${drink} · готове · ${delay} ms`;
+  clearGallery();
+  showLoader();
+
+  getImagesByQuery(query)
+    .then(data => {
+      if (data.hits.length === 0) {
+        iziToast.error({
+          message:
+            'Sorry, there are no images matching your search query. Please try again!',
+          position: 'topRight',
+        });
+        return;
+      }
+
+      createGallery(data.hits);
     })
-    .catch(delay => {
-      row.className = 'row-err';
-      row.textContent = `❌ ${drink} · скасовано · ${delay} ms`;
+    .catch(() => {
+      iziToast.error({
+        message: 'Something went wrong. Please try again later!',
+        position: 'topRight',
+      });
     })
     .finally(() => {
-      row.textContent += ` · ${new Date().toLocaleTimeString('uk-UA')}`;
+      hideLoader();
     });
 });
